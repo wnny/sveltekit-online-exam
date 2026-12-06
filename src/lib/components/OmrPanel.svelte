@@ -72,7 +72,11 @@
 	</div>
 
 	<!-- OMR Number Grid -->
-	<div class="mt-4 grid grid-cols-5 gap-2" role="list" aria-label="문항 번호 목록">
+	<div
+		class="mt-4 grid max-h-52 grid-cols-5 gap-2 overflow-y-auto pr-1"
+		role="list"
+		aria-label="문항 번호 목록"
+	>
 		{#each questions as question, index (question.id)}
 			{@const selected = answers[question.id]}
 			{@const isAnswered = typeof selected === 'number'}
@@ -114,7 +118,7 @@
 
 	<!-- Detailed OMR Row Preview for fast scanning -->
 	<div class="mt-4 border-t border-slate-100 pt-3.5">
-		<div class="space-y-1.5">
+		<div class="max-h-52 space-y-1.5 overflow-y-auto pr-1">
 			{#each questions as question, index (question.id)}
 				{@const selected = answers[question.id]}
 				{@const isActive = index === activeIndex}
