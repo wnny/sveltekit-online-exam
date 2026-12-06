@@ -1,17 +1,34 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import type { StudyChapter } from '#lib/types/study.ts';
 
 	interface Props {
 		chapters: StudyChapter[];
+		initialChapter?: number | null;
 		onPracticeChapter: (chapter: number) => void;
 	}
 
-	let { chapters, onPracticeChapter }: Props = $props();
+	let { chapters, initialChapter = null, onPracticeChapter }: Props = $props();
 
 	let searchQuery = $state('');
 	let blankMode = $state(false);
 	let revealedKeys = $state<Record<string, boolean>>({});
 	let expandedChapters = $state<Record<number, boolean>>({ 1: true });
+	let lastAutoChapter = $state<number | null>(null);
+
+	$effect(() => {
+		if (initialChapter && initialChapter >= 1 && initialChapter <= 15 && initialChapter !== lastAutoChapter) {
+			lastAutoChapter = initialChapter;
+			expandedChapters = {
+				...expandedChapters,
+				[initialChapter]: true
+			};
+			tick().then(() => {
+				const el = document.getElementById(`summary-chapter-${initialChapter}`);
+				el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+			});
+		}
+	});
 
 	interface Segment {
 		text: string;
@@ -142,7 +159,8 @@
 		{#each filteredChapters as ch (ch.chapter)}
 			{@const isOpen = searchQuery.trim().length > 0 || !!expandedChapters[ch.chapter]}
 			<section
-				class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs transition-all"
+				id="summary-chapter-{ch.chapter}"
+				class="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs transition-all"
 			>
 				<button
 					type="button"

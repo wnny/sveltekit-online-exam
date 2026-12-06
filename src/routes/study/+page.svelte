@@ -1,11 +1,14 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import type { PageProps } from './$types';
 	import type { StudyProgress } from '#lib/types/study.ts';
 	import {
+		getEffectiveStreakCount,
 		getStudyLevel,
 		loadStudyProgress,
 		resetStudyProgress,
-		saveStudyProgress
+		saveStudyProgress,
+		touchStudyStreak
 	} from '#lib/utils/studyStorage.ts';
 	import QuizChallenge from '#lib/components/study/QuizChallenge.svelte';
 	import FlashcardDeck from '#lib/components/study/FlashcardDeck.svelte';
@@ -19,24 +22,69 @@
 	let activeTab = $state<StudyTab>('quiz');
 	let quizChapterTrigger = $state<number | null>(null);
 	let quizModeTrigger = $state<'normal' | 'mistakes'>('normal');
+	let quizQuickTrigger = $state<number | null>(null);
+	let flashcardChapterTrigger = $state<number | null>(null);
+	let flashcardQuickTrigger = $state<number | null>(null);
+	let summaryChapterTrigger = $state<number | null>(null);
 	let confirmReset = $state(false);
+	let lastQueryString = $state('');
 
 	let progress = $state<StudyProgress>({
 		xp: 0,
+		streakCount: 0,
+		lastStudyDate: null,
 		bestCombo: 0,
 		totalSolved: 0,
 		totalCorrect: 0,
 		masteredCardIds: [],
 		mistakeQuestionIds: [],
+		mistakeCounts: {},
 		bestMatchTimeMs: null,
-		matchRoundsCleared: 0
+		bestMatchAttempts: null,
+		matchRoundsCleared: 0,
+		soundEnabled: true
 	});
 
 	$effect(() => {
 		progress = loadStudyProgress();
 	});
 
+	// Deep-link support: /study?mode=summary|flashcard|flashcards|quiz|matching&chapter=1..15&quick=3|5&filter=mistakes
+	$effect(() => {
+		const qs = page.url.search;
+		if (qs === lastQueryString) return;
+		lastQueryString = qs;
+
+		const params = page.url.searchParams;
+		const modeParam = params.get('mode');
+		const chapterParam = Number(params.get('chapter'));
+		const validChapter =
+			Number.isInteger(chapterParam) && chapterParam >= 1 && chapterParam <= 15
+				? chapterParam
+				: null;
+		const quickParam = Number(params.get('quick'));
+		const validQuick = Number.isInteger(quickParam) && quickParam > 0 ? quickParam : null;
+		const filterParam = params.get('filter');
+
+		if (modeParam === 'summary') {
+			activeTab = 'summary';
+			summaryChapterTrigger = validChapter;
+		} else if (modeParam === 'flashcard' || modeParam === 'flashcards') {
+			activeTab = 'flashcards';
+			flashcardChapterTrigger = validChapter;
+			flashcardQuickTrigger = validQuick;
+		} else if (modeParam === 'matching') {
+			activeTab = 'matching';
+		} else if (modeParam === 'quiz' || validChapter || validQuick || filterParam === 'mistakes') {
+			activeTab = 'quiz';
+			quizChapterTrigger = validChapter;
+			quizQuickTrigger = validQuick;
+			quizModeTrigger = filterParam === 'mistakes' ? 'mistakes' : 'normal';
+		}
+	});
+
 	let levelInfo = $derived(getStudyLevel(progress.xp));
+	let effectiveStreak = $derived(getEffectiveStreakCount(progress));
 	let accuracyPercent = $derived(
 		progress.totalSolved > 0
 			? Math.round((progress.totalCorrect / progress.totalSolved) * 100)
@@ -48,6 +96,13 @@
 		saveStudyProgress(next);
 	}
 
+	function toggleSound() {
+		updateProgress({
+			...progress,
+			soundEnabled: !progress.soundEnabled
+		});
+	}
+
 	function handleAnswerRecorded(payload: {
 		questionId: string;
 		isCorrect: boolean;
@@ -55,19 +110,27 @@
 		xpEarned: number;
 	}) {
 		const mistakes = new Set(progress.mistakeQuestionIds);
+		const mistakeCounts = { ...progress.mistakeCounts };
+
 		if (payload.isCorrect) {
 			mistakes.delete(payload.questionId);
+			delete mistakeCounts[payload.questionId];
 		} else {
 			mistakes.add(payload.questionId);
+			mistakeCounts[payload.questionId] = (mistakeCounts[payload.questionId] ?? 0) + 1;
 		}
+
+		const streakUpdate = touchStudyStreak(progress);
 
 		updateProgress({
 			...progress,
+			...streakUpdate,
 			xp: progress.xp + payload.xpEarned,
 			bestCombo: Math.max(progress.bestCombo, payload.combo),
 			totalSolved: progress.totalSolved + 1,
 			totalCorrect: progress.totalCorrect + (payload.isCorrect ? 1 : 0),
-			mistakeQuestionIds: [...mistakes]
+			mistakeQuestionIds: [...mistakes],
+			mistakeCounts
 		});
 	}
 
@@ -80,36 +143,48 @@
 			set.delete(cardId);
 		}
 
-		const xpBonus = mastered && !alreadyHad ? 15 : 0;
+		const xpBonus = mastered && !alreadyHad ? 5 : 0;
+		const streakUpdate = mastered ? touchStudyStreak(progress) : {};
+
 		updateProgress({
 			...progress,
+			...streakUpdate,
 			xp: progress.xp + xpBonus,
 			masteredCardIds: [...set]
 		});
 	}
 
-	function handleRoundCleared(elapsedMs: number) {
-		const nextBest =
+	function handleRoundCleared(elapsedMs: number, attempts: number) {
+		const nextBestTime =
 			progress.bestMatchTimeMs === null
 				? elapsedMs
 				: Math.min(progress.bestMatchTimeMs, elapsedMs);
+		const nextBestAttempts =
+			progress.bestMatchAttempts === null
+				? attempts
+				: Math.min(progress.bestMatchAttempts, attempts);
+		const streakUpdate = touchStudyStreak(progress);
 
 		updateProgress({
 			...progress,
-			xp: progress.xp + 40,
-			bestMatchTimeMs: nextBest,
+			...streakUpdate,
+			xp: progress.xp + 20,
+			bestMatchTimeMs: nextBestTime,
+			bestMatchAttempts: nextBestAttempts,
 			matchRoundsCleared: progress.matchRoundsCleared + 1
 		});
 	}
 
 	function handlePracticeChapter(chapter: number) {
 		quizModeTrigger = 'normal';
+		quizQuickTrigger = null;
 		quizChapterTrigger = chapter;
 		activeTab = 'quiz';
 	}
 
 	function handleOpenMistakes() {
 		quizChapterTrigger = null;
+		quizQuickTrigger = null;
 		quizModeTrigger = 'mistakes';
 		activeTab = 'quiz';
 	}
@@ -166,7 +241,7 @@
 		<!-- Gamified Progress Dashboard Banner -->
 		<section
 			aria-label="나의 학습 현황"
-			class="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs"
+			class="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs"
 		>
 			<div class="flex flex-wrap items-start justify-between gap-4">
 				<div>
@@ -180,30 +255,50 @@
 						<span class="font-mono text-xs font-semibold text-emerald-700">
 							{progress.xp} XP
 						</span>
+						<span
+							class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold {effectiveStreak >
+							0
+								? 'border-amber-200 bg-amber-50 text-amber-800'
+								: 'border-slate-200 bg-slate-50 text-slate-500'}"
+						>
+							🔥 {effectiveStreak > 0 ? `${effectiveStreak}일 연속 학습` : '오늘 첫 학습 도전'}
+						</span>
 					</div>
-					<h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+					<h1 class="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
 						디지털영상편집 학습 스튜디오
 					</h1>
-					<p class="mt-1 text-sm text-slate-600">
-						퀴즈 챌린지, 3D 플래시카드, 빈칸 암기 노트, 짝맞추기 게임으로 1~15강 핵심을 쉽고
-						재미있게 마스터하세요.
+					<p class="mt-1 text-xs sm:text-sm text-slate-600">
+						퀴즈 챌린지, 3D 플래시카드, 빈칸 암기 노트, 타임어택 짝맞추기로 1~15강 핵심을
+						마스터하세요.
 					</p>
 				</div>
 
-				<div class="flex items-center gap-2">
+				<div class="flex flex-wrap items-center gap-2">
+					<button
+						type="button"
+						onclick={toggleSound}
+						aria-pressed={progress.soundEnabled}
+						class="rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer {progress.soundEnabled
+							? 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+							: 'border-slate-200 bg-white text-slate-400 hover:text-slate-700'}"
+						title="효과음 켜기/끄기"
+					>
+						{progress.soundEnabled ? '🔊 효과음 ON' : '🔇 음소거'}
+					</button>
+
 					{#if confirmReset}
 						<span class="text-xs text-slate-500">초기화할까요?</span>
 						<button
 							type="button"
 							onclick={handleResetProgress}
-							class="rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer"
+							class="rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer"
 						>
 							확인
 						</button>
 						<button
 							type="button"
 							onclick={() => (confirmReset = false)}
-							class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+							class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
 						>
 							취소
 						</button>
@@ -211,9 +306,9 @@
 						<button
 							type="button"
 							onclick={() => (confirmReset = true)}
-							class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800 cursor-pointer"
+							class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800 cursor-pointer"
 						>
-							학습 기록 초기화
+							기록 초기화
 						</button>
 					{/if}
 				</div>
@@ -238,7 +333,7 @@
 			</div>
 
 			<!-- Quick Stat Chips -->
-			<div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+			<div class="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
 				<div class="rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-3">
 					<span class="block text-[11px] font-medium text-slate-500">최고 콤보</span>
 					<span class="mt-0.5 block font-mono text-base font-bold tabular-nums text-amber-600">
@@ -249,7 +344,7 @@
 					<span class="block text-[11px] font-medium text-slate-500">퀴즈 정답률</span>
 					<span class="mt-0.5 block font-mono text-base font-bold tabular-nums text-slate-900">
 						{accuracyPercent}%
-						<span class="text-xs font-normal text-slate-400">({progress.totalSolved}문제)</span>
+						<span class="text-xs font-normal text-slate-400">({progress.totalSolved})</span>
 					</span>
 				</div>
 				<div class="rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-3">
@@ -263,9 +358,9 @@
 					onclick={handleOpenMistakes}
 					class="rounded-xl border border-rose-100 bg-rose-50/60 px-3.5 py-3 text-left transition-colors hover:border-rose-200 hover:bg-rose-50 cursor-pointer"
 				>
-					<span class="block text-[11px] font-medium text-rose-700">📕 오답 노트 (클릭)</span>
+					<span class="block text-[11px] font-medium text-rose-700">📕 오답 깨부수기</span>
 					<span class="mt-0.5 block font-mono text-base font-bold tabular-nums text-rose-800">
-						{progress.mistakeQuestionIds.length}문항
+						{progress.mistakeQuestionIds.length}문항 →
 					</span>
 				</button>
 			</div>
@@ -278,10 +373,10 @@
 			class="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-4"
 		>
 			{#each [
-				{ id: 'quiz', icon: '⚡', title: '퀴즈 챌린지', sub: '즉시 해설 · 콤보 XP' },
+				{ id: 'quiz', icon: '⚡', title: '퀴즈 챌린지', sub: '2단계 힌트 · 콤보 XP' },
 				{ id: 'flashcards', icon: '🃏', title: '암기 플래시카드', sub: `${data.flashcards.length}장 3D 카드` },
 				{ id: 'summary', icon: '📖', title: '1~15강 핵심 요약', sub: '빈칸 암기 모드' },
-				{ id: 'matching', icon: '🎯', title: '타임어택 짝맞추기', sub: '6쌍 미니게임' }
+				{ id: 'matching', icon: '🎯', title: '타임어택 짝맞추기', sub: '최고 기록 도전' }
 			] as tab (tab.id)}
 				<button
 					type="button"
@@ -291,10 +386,11 @@
 						activeTab = tab.id as StudyTab;
 						if (tab.id !== 'quiz') {
 							quizChapterTrigger = null;
+							quizQuickTrigger = null;
 							quizModeTrigger = 'normal';
 						}
 					}}
-					class="rounded-2xl border p-4 text-left transition-all cursor-pointer {activeTab ===
+					class="rounded-2xl border p-3.5 sm:p-4 text-left transition-all cursor-pointer {activeTab ===
 					tab.id
 						? 'border-slate-900 bg-slate-900 text-white shadow-sm'
 						: 'border-slate-200/90 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50'}"
@@ -317,20 +413,25 @@
 			{#if activeTab === 'quiz'}
 				<QuizChallenge
 					questions={data.studyQuestions}
+					chapters={data.chapters}
 					{progress}
 					initialChapterFilter={quizChapterTrigger}
 					initialMode={quizModeTrigger}
+					initialQuickCount={quizQuickTrigger}
 					onAnswerRecorded={handleAnswerRecorded}
 				/>
 			{:else if activeTab === 'flashcards'}
 				<FlashcardDeck
 					flashcards={data.flashcards}
 					{progress}
+					initialChapter={flashcardChapterTrigger}
+					initialQuickCount={flashcardQuickTrigger}
 					onToggleMastered={handleToggleMastered}
 				/>
 			{:else if activeTab === 'summary'}
 				<ChapterSummary
 					chapters={data.chapters}
+					initialChapter={summaryChapterTrigger}
 					onPracticeChapter={handlePracticeChapter}
 				/>
 			{:else}

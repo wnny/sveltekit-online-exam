@@ -10,18 +10,37 @@
 		type ExamBestStats
 	} from '#lib/utils/storage.ts';
 	import { formatDurationKorean, formatSubmittedAt } from '#lib/utils/format.ts';
+	import type { StudyProgress } from '#lib/types/study.ts';
+	import {
+		getEffectiveStreakCount,
+		getStudyLevel,
+		loadStudyProgress
+	} from '#lib/utils/studyStorage.ts';
 
 	let { data }: PageProps = $props();
 
 	let bestStats = $state<Record<string, ExamBestStats>>({});
 	let drafts = $state<Record<string, ExamDraft>>({});
 	let history = $state<ExamAttemptRecord[]>([]);
+	let studyProgress = $state<StudyProgress | null>(null);
 	let hydrated = $state(false);
 	let confirmClearHistory = $state(false);
+
+	let levelInfo = $derived(getStudyLevel(studyProgress?.xp ?? 0));
+	let effectiveStreak = $derived(studyProgress ? getEffectiveStreakCount(studyProgress) : 0);
+	let masteredSet = $derived(new Set(studyProgress?.masteredCardIds ?? []));
+	let dailyUnmasteredCards = $derived.by(() => {
+		const unmastered = data.flashcardPreviews.filter((c) => !masteredSet.has(c.id));
+		return unmastered.slice(0, 5);
+	});
+	let remainingUnmasteredCount = $derived(
+		data.flashcardPreviews.filter((c) => !masteredSet.has(c.id)).length
+	);
 
 	function refreshLocalData() {
 		bestStats = getBestStatsMap();
 		history = loadExamHistory();
+		studyProgress = loadStudyProgress();
 		const nextDrafts: Record<string, ExamDraft> = {};
 		for (const exam of data.exams) {
 			const draft = loadExamDraft(exam.id);
@@ -91,48 +110,141 @@
 		</div>
 	</header>
 
-	<main class="mx-auto max-w-5xl px-4 py-7 sm:px-6 sm:py-12">
-		<!-- Intro Header -->
-		<section class="max-w-2xl">
-			<h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-				응시할 시험을 선택하세요
-			</h1>
-			<p class="mt-2.5 text-sm sm:text-[15px] leading-relaxed text-slate-600">
-				모든 문제는 서버에서 정답과 해설을 제외한 채 안전하게 출제되며, 제출 시 서버에서 즉시
-				채점됩니다. 풀이 중인 답안과 과거 성적 기록은 현재 브라우저에 자동 저장됩니다.
-			</p>
+	<main class="mx-auto max-w-5xl px-4 py-7 sm:px-6 sm:py-10">
+		<!-- Compact Streak & Level Dashboard Card -->
+		<section
+			aria-label="나의 학습 스트릭 및 레벨"
+			class="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs"
+		>
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<div class="flex flex-wrap items-center gap-2">
+					<span
+						class="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold {effectiveStreak >
+						0
+							? 'border-amber-200 bg-amber-50 text-amber-800'
+							: 'border-slate-200 bg-slate-50 text-slate-600'}"
+					>
+						🔥 {effectiveStreak > 0 ? `${effectiveStreak}일 연속` : '0일 연속'}
+					</span>
+					<span
+						class="inline-flex items-center rounded-full bg-slate-900 px-2.5 py-1 font-mono text-xs font-bold text-white"
+					>
+						Lv.{levelInfo.level}
+					</span>
+					<span class="text-sm font-bold text-slate-900">{levelInfo.title}</span>
+					<span class="font-mono text-xs font-semibold text-emerald-700">
+						{studyProgress?.xp ?? 0} XP
+					</span>
+				</div>
+
+				<div class="flex items-center gap-3 text-xs text-slate-500">
+					<span>
+						암기 카드 <strong class="font-mono text-slate-900"
+							>{studyProgress?.masteredCardIds.length ?? 0}/{data.flashcardPreviews.length}</strong
+						>
+					</span>
+					<span class="text-slate-300">|</span>
+					<a href="/study?mode=quiz&filter=mistakes" class="hover:text-slate-900">
+						오답 노트 <strong class="font-mono text-rose-700"
+							>{studyProgress?.mistakeQuestionIds.length ?? 0}</strong
+						>
+					</a>
+				</div>
+			</div>
+
+			<div class="mt-3">
+				<div class="flex items-center justify-between text-[11px] text-slate-500">
+					<span>레벨업 진행도</span>
+					<span class="font-mono tabular-nums">
+						{levelInfo.nextLevelXp > 0
+							? `${levelInfo.currentXpInLevel} / ${levelInfo.nextLevelXp} XP`
+							: 'MAX LEVEL'}
+					</span>
+				</div>
+				<div class="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+					<div
+						class="h-full rounded-full bg-slate-900 transition-all duration-300"
+						style="width: {levelInfo.percent}%"
+					></div>
+				</div>
+			</div>
 		</section>
 
-		<!-- Study Studio Promo Banner -->
-		<section aria-label="학습 스튜디오 바로가기" class="mt-7">
-			<a
-				href="/study"
-				class="group flex flex-col justify-between gap-4 rounded-2xl border border-slate-900 bg-slate-900 p-6 text-white shadow-xs transition-all hover:bg-slate-800 sm:flex-row sm:items-center"
-			>
+		<!-- Today's 3-Minute Quick Study Section -->
+		<section
+			aria-label="오늘의 3분 퀵 학습"
+			class="mt-5 rounded-2xl border border-slate-900 bg-slate-900 p-5 sm:p-6 text-white shadow-xs"
+		>
+			<div class="flex flex-wrap items-start justify-between gap-3">
 				<div>
 					<span
 						class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300"
 					>
-						✨ NEW · 쉽고 재미있게 기말 대비
+						⚡ 오늘의 3분 퀵 학습
 					</span>
-					<h2 class="mt-2 text-lg font-bold tracking-tight sm:text-xl">
-						🎮 디지털영상편집 학습 스튜디오 열기
+					<h2 class="mt-2 text-lg sm:text-xl font-bold tracking-tight">
+						자투리 시간에 핵심 카드 5장 + 퀴즈 3문제로 가볍게!
 					</h2>
-					<p class="mt-1 text-xs leading-relaxed text-slate-300 sm:text-sm">
-						⚡ 스피드 콤보 퀴즈 · 🃏 3D 암기 플래시카드(50장) · 📖 1~15강 빈칸 요약 노트 · 🎯
-						타임어택 짝맞추기 · 📕 자동 오답 노트
+					<p class="mt-1 text-xs sm:text-sm text-slate-300">
+						{#if remainingUnmasteredCount > 0}
+							아직 암기하지 않은 플래시카드 {remainingUnmasteredCount}장 중 오늘의 5장을 자동
+							추출했습니다.
+						{:else}
+							🎉 모든 플래시카드 50장을 암기했습니다! 3문제 퀵 퀴즈로 실력을 점검해 보세요.
+						{/if}
 					</p>
 				</div>
-				<span
-					class="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-900 transition-transform group-hover:translate-x-0.5"
+
+				<a
+					href="/study"
+					class="text-xs font-semibold text-slate-300 underline underline-offset-4 hover:text-white"
 				>
-					공부 시작하기 →
-				</span>
-			</a>
+					학습 스튜디오 전체 보기 →
+				</a>
+			</div>
+
+			{#if dailyUnmasteredCards.length > 0}
+				<div class="mt-4 flex flex-wrap gap-1.5">
+					{#each dailyUnmasteredCards as card (card.id)}
+						<span
+							class="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-medium text-slate-100"
+						>
+							<span class="font-mono text-emerald-300">{card.chapter}강</span>
+							<span class="max-w-[160px] truncate">{card.front}</span>
+						</span>
+					{/each}
+				</div>
+			{/if}
+
+			<div class="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+				<a
+					href="/study?mode=flashcards&quick=5"
+					class="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-xs sm:text-sm font-bold text-slate-900 transition-colors hover:bg-slate-100"
+				>
+					🃏 미암기 플래시카드 5장 바로 시작
+				</a>
+				<a
+					href="/study?mode=quiz&quick=3"
+					class="inline-flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-xs sm:text-sm font-bold text-white transition-colors hover:bg-white/20"
+				>
+					⚡ 3문제 퀵 퀴즈 바로 풀기 (총 {data.totalQuizQuestions}문항 풀)
+				</a>
+			</div>
+		</section>
+
+		<!-- Intro Header -->
+		<section class="mt-9 max-w-2xl">
+			<h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+				실전 온라인 시험 응시
+			</h1>
+			<p class="mt-1.5 text-sm leading-relaxed text-slate-600">
+				모든 문제는 서버에서 정답과 해설을 제외한 채 안전하게 출제되며, 제출 시 서버에서 즉시
+				채점됩니다.
+			</p>
 		</section>
 
 		<!-- Exam Cards Grid -->
-		<section aria-label="응시 가능한 시험 목록" class="mt-7 grid grid-cols-1 gap-6 md:grid-cols-2">
+		<section aria-label="응시 가능한 시험 목록" class="mt-5 grid grid-cols-1 gap-6 md:grid-cols-2">
 			{#each data.exams as exam (exam.id)}
 				{@const stats = bestStats[exam.id]}
 				{@const draft = drafts[exam.id]}

@@ -1,29 +1,63 @@
 <script lang="ts">
 	import type { Flashcard, StudyProgress } from '#lib/types/study.ts';
+	import { playFlipSound } from '#lib/utils/sound.ts';
 
 	interface Props {
 		flashcards: Flashcard[];
 		progress: StudyProgress;
+		initialChapter?: number | null;
+		initialQuickCount?: number | null;
 		onToggleMastered: (cardId: string, mastered: boolean) => void;
 	}
 
-	let { flashcards, progress, onToggleMastered }: Props = $props();
+	let {
+		flashcards,
+		progress,
+		initialChapter = null,
+		initialQuickCount = null,
+		onToggleMastered
+	}: Props = $props();
 
 	let tagFilter = $state<'전체' | Flashcard['tag']>('전체');
 	let chapterFilter = $state<number>(0);
 	let unmasteredOnly = $state(false);
+	let quickLimit = $state<number | null>(null);
 	let currentIndex = $state(0);
 	let isFlipped = $state(false);
+	let lastInitKey = $state('');
+
+	$effect(() => {
+		const key = `${initialChapter ?? ''}|${initialQuickCount ?? ''}`;
+		if (key === lastInitKey) return;
+		lastInitKey = key;
+
+		if (initialQuickCount && initialQuickCount > 0) {
+			tagFilter = '전체';
+			chapterFilter = 0;
+			unmasteredOnly = true;
+			quickLimit = initialQuickCount;
+			currentIndex = 0;
+			isFlipped = false;
+		} else if (initialChapter && initialChapter >= 1 && initialChapter <= 15) {
+			tagFilter = '전체';
+			chapterFilter = initialChapter;
+			unmasteredOnly = false;
+			quickLimit = null;
+			currentIndex = 0;
+			isFlipped = false;
+		}
+	});
 
 	let masteredSet = $derived(new Set(progress.masteredCardIds));
 
 	let filteredCards = $derived.by(() => {
-		return flashcards.filter((card) => {
+		const matched = flashcards.filter((card) => {
 			if (tagFilter !== '전체' && card.tag !== tagFilter) return false;
 			if (chapterFilter > 0 && card.chapter !== chapterFilter) return false;
 			if (unmasteredOnly && masteredSet.has(card.id)) return false;
 			return true;
 		});
+		return quickLimit ? matched.slice(0, quickLimit) : matched;
 	});
 
 	let safeIndex = $derived(
@@ -35,6 +69,7 @@
 	function flipCard() {
 		if (!currentCard) return;
 		isFlipped = !isFlipped;
+		playFlipSound(progress.soundEnabled);
 	}
 
 	function goNext() {
@@ -112,6 +147,26 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <div class="space-y-5">
+	{#if quickLimit}
+		<div
+			class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-xs text-emerald-900"
+		>
+			<span class="font-semibold">
+				⚡ 오늘의 3분 퀵 학습 — 미암기 플래시카드 {quickLimit}장 집중 모드
+			</span>
+			<button
+				type="button"
+				onclick={() => {
+					quickLimit = null;
+					unmasteredOnly = false;
+				}}
+				class="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 font-semibold text-emerald-800 hover:bg-emerald-50 cursor-pointer"
+			>
+				전체 50장 보기
+			</button>
+		</div>
+	{/if}
+
 	<!-- Controls Bar -->
 	<div class="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs">
 		<div class="flex flex-wrap items-center justify-between gap-3">

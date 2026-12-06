@@ -46,11 +46,16 @@ export interface StudyQuestion {
 
 export interface StudyProgress {
 	xp: number;
+	streakCount: number;
+	lastStudyDate: string | null;
 	bestCombo: number;
 	totalSolved: number;
 	totalCorrect: number;
 	masteredCardIds: string[];
 	mistakeQuestionIds: string[];
+	mistakeCounts: Record<string, number>;
 	bestMatchTimeMs: number | null;
+	bestMatchAttempts: number | null;
 	matchRoundsCleared: number;
+	soundEnabled: boolean;
 }

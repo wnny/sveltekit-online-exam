@@ -1,12 +1,15 @@
 <script lang="ts">
-	import type { StudyProgress, StudyQuestion } from '#lib/types/study.ts';
+	import type { StudyChapter, StudyProgress, StudyQuestion } from '#lib/types/study.ts';
 	import { CHOICE_LABELS } from '#lib/utils/format.ts';
+	import { playCorrectSound, playWrongSound } from '#lib/utils/sound.ts';
 
 	interface Props {
 		questions: StudyQuestion[];
+		chapters: StudyChapter[];
 		progress: StudyProgress;
 		initialChapterFilter?: number | null;
 		initialMode?: 'normal' | 'mistakes';
+		initialQuickCount?: number | null;
 		onAnswerRecorded: (payload: {
 			questionId: string;
 			isCorrect: boolean;
@@ -17,14 +20,16 @@
 
 	let {
 		questions,
+		chapters,
 		progress,
 		initialChapterFilter = null,
 		initialMode = 'normal',
+		initialQuickCount = null,
 		onAnswerRecorded
 	}: Props = $props();
 
 	type SourceFilter = 'all' | 'mistakes' | 'dve-2024-past' | 'dve-2024-practice' | 'dve-2024-mock';
-	type GameMode = 'sprint10' | 'sprint20' | 'survival';
+	type GameMode = 'sprint3' | 'sprint10' | 'sprint20' | 'survival';
 
 	let sourceFilter = $state<SourceFilter>('all');
 	let chapterFilter = $state<number>(0);
@@ -36,16 +41,41 @@
 	let currentIndex = $state(0);
 	let selectedChoice = $state<number | null>(null);
 	let combo = $state(0);
+	let comboPulse = $state(false);
 	let maxSessionCombo = $state(0);
 	let sessionCorrect = $state(0);
 	let sessionXp = $state(0);
 	let hearts = $state(3);
 	let lastXpGain = $state(0);
 
+	// 2-Stage Hint state per question
+	let hintStage = $state<0 | 1 | 2>(0);
+	let eliminatedChoiceIdx = $state<number | null>(null);
+
+	let chapterMap = $derived.by(() => {
+		const map: Record<number, StudyChapter> = {};
+		for (const ch of chapters) {
+			map[ch.chapter] = ch;
+		}
+		return map;
+	});
+
+	let lastTriggerKey = $state('');
+
 	$effect(() => {
-		if (initialChapterFilter && initialChapterFilter >= 1 && initialChapterFilter <= 15) {
+		const key = `${initialChapterFilter ?? ''}|${initialMode}|${initialQuickCount ?? ''}`;
+		if (key === lastTriggerKey) return;
+		lastTriggerKey = key;
+
+		if (initialQuickCount && initialQuickCount > 0) {
+			sourceFilter = 'all';
+			chapterFilter = 0;
+			gameMode = initialQuickCount <= 3 ? 'sprint3' : 'sprint10';
+			startSession(initialQuickCount);
+		} else if (initialChapterFilter && initialChapterFilter >= 1 && initialChapterFilter <= 15) {
 			sourceFilter = 'all';
 			chapterFilter = initialChapterFilter;
+			gameMode = 'sprint10';
 			startSession();
 		} else if (initialMode === 'mistakes') {
 			sourceFilter = 'mistakes';
@@ -56,7 +86,7 @@
 	let mistakeSet = $derived(new Set(progress.mistakeQuestionIds));
 
 	let filteredPool = $derived.by(() => {
-		return questions.filter((q) => {
+		const base = questions.filter((q) => {
 			if (sourceFilter === 'mistakes' && !mistakeSet.has(q.id)) return false;
 			if (
 				sourceFilter !== 'all' &&
@@ -68,10 +98,45 @@
 			if (chapterFilter > 0 && q.chapter !== chapterFilter) return false;
 			return true;
 		});
+
+		if (sourceFilter === 'mistakes') {
+			return [...base].sort(
+				(a, b) => (progress.mistakeCounts[b.id] ?? 1) - (progress.mistakeCounts[a.id] ?? 1)
+			);
+		}
+		return base;
 	});
 
 	let currentQuestion = $derived(deck[currentIndex] ?? null);
 	let isAnswered = $derived(selectedChoice !== null);
+
+	let stage1HintText = $derived.by(() => {
+		if (!currentQuestion) return '';
+		const ch = chapterMap[currentQuestion.chapter];
+		if (!ch) return `${currentQuestion.category} 핵심 개념을 떠올려 보세요.`;
+
+		// Extract {{keywords}} from chapter points that appear in the explanation (without spoiling the choice index)
+		const keywords: string[] = [];
+		const regex = /\{\{([^}]+)\}\}/g;
+		for (const pt of ch.points) {
+			let m: RegExpExecArray | null;
+			while ((m = regex.exec(pt)) !== null) {
+				const kw = m[1].trim();
+				if (
+					kw.length >= 2 &&
+					currentQuestion.explanation.includes(kw) &&
+					!keywords.includes(kw)
+				) {
+					keywords.push(kw);
+				}
+			}
+		}
+
+		if (keywords.length > 0) {
+			return `관련 핵심 키워드: ${keywords.slice(0, 3).join(' · ')} (${ch.chapter}강 ${ch.title})`;
+		}
+		return `${ch.chapter}강 ${ch.title} — ${ch.tagline}`;
+	});
 
 	function shuffle<T>(arr: T[]): T[] {
 		const copy = [...arr];
@@ -82,11 +147,22 @@
 		return copy;
 	}
 
-	function startSession() {
-		const pool = shuffle(filteredPool);
+	function resetQuestionState() {
+		selectedChoice = null;
+		lastXpGain = 0;
+		hintStage = 0;
+		eliminatedChoiceIdx = null;
+	}
+
+	function startSession(overrideCount?: number) {
+		const pool = sourceFilter === 'mistakes' ? [...filteredPool] : shuffle(filteredPool);
 		if (pool.length === 0) return;
 
-		if (gameMode === 'sprint10') {
+		if (overrideCount && overrideCount > 0) {
+			deck = pool.slice(0, Math.min(overrideCount, pool.length));
+		} else if (gameMode === 'sprint3') {
+			deck = pool.slice(0, Math.min(3, pool.length));
+		} else if (gameMode === 'sprint10') {
 			deck = pool.slice(0, Math.min(10, pool.length));
 		} else if (gameMode === 'sprint20') {
 			deck = pool.slice(0, Math.min(20, pool.length));
@@ -95,19 +171,30 @@
 		}
 
 		currentIndex = 0;
-		selectedChoice = null;
 		combo = 0;
+		comboPulse = false;
 		maxSessionCombo = 0;
 		sessionCorrect = 0;
 		sessionXp = 0;
 		hearts = 3;
-		lastXpGain = 0;
+		resetQuestionState();
 		sessionFinished = false;
 		sessionActive = true;
 	}
 
+	function requestHint() {
+		if (!currentQuestion || isAnswered) return;
+		if (hintStage === 0) {
+			hintStage = 1;
+		} else if (hintStage === 1) {
+			hintStage = 2;
+			const wrongIndices = [0, 1, 2, 3].filter((idx) => idx !== currentQuestion.answer);
+			eliminatedChoiceIdx = wrongIndices[Math.floor(Math.random() * wrongIndices.length)] ?? null;
+		}
+	}
+
 	function selectOption(choiceIndex: number) {
-		if (!currentQuestion || selectedChoice !== null) return;
+		if (!currentQuestion || selectedChoice !== null || choiceIndex === eliminatedChoiceIdx) return;
 		selectedChoice = choiceIndex;
 		const isCorrect = choiceIndex === currentQuestion.answer;
 
@@ -119,6 +206,11 @@
 			const earned = 10 + bonus;
 			sessionXp += earned;
 			lastXpGain = earned;
+			if (combo >= 2) {
+				comboPulse = true;
+				setTimeout(() => (comboPulse = false), 550);
+			}
+			playCorrectSound(progress.soundEnabled, combo);
 			onAnswerRecorded({
 				questionId: currentQuestion.id,
 				isCorrect: true,
@@ -131,6 +223,7 @@
 			if (gameMode === 'survival') {
 				hearts = Math.max(0, hearts - 1);
 			}
+			playWrongSound(progress.soundEnabled);
 			onAnswerRecorded({
 				questionId: currentQuestion.id,
 				isCorrect: false,
@@ -151,8 +244,7 @@
 			return;
 		}
 		currentIndex += 1;
-		selectedChoice = null;
-		lastXpGain = 0;
+		resetQuestionState();
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
@@ -161,8 +253,10 @@
 		if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
 
 		if (!isAnswered && ['1', '2', '3', '4'].includes(event.key)) {
+			const idx = Number(event.key) - 1;
+			if (idx === eliminatedChoiceIdx) return;
 			event.preventDefault();
-			selectOption(Number(event.key) - 1);
+			selectOption(idx);
 		} else if (isAnswered && (event.key === 'Enter' || event.key === ' ')) {
 			event.preventDefault();
 			nextQuestion();
@@ -174,20 +268,20 @@
 
 {#if !sessionActive}
 	<!-- Setup Panel -->
-	<div class="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+	<div class="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs">
 		<div class="flex flex-wrap items-start justify-between gap-4">
 			<div>
 				<span
 					class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700"
 				>
-					⚡ 즉시 채점 · 콤보 XP
+					⚡ 즉시 채점 · 2단계 힌트 · 콤보 XP
 				</span>
 				<h2 class="mt-2.5 text-xl font-bold tracking-tight text-slate-900">
 					스피드 콤보 퀴즈 챌린지
 				</h2>
 				<p class="mt-1 text-sm text-slate-600">
-					문제를 풀자마자 정답과 해설을 바로 확인하고, 연속 정답으로 콤보 보너스 XP를 쌓아보세요.
-					틀린 문제는 자동으로 오답 노트에 저장됩니다.
+					연속 정답으로 콤보 보너스 XP를 쌓고, 헷갈릴 땐 2단계 힌트(핵심 키워드 → 오답 1개 소거)를
+					활용해 보세요. 틀린 문제는 오답 깨부수기에 자동 누적됩니다.
 				</p>
 			</div>
 
@@ -205,7 +299,7 @@
 			<div class="mt-2 flex flex-wrap gap-2">
 				{#each [
 					{ id: 'all', label: `전체 (${questions.length})` },
-					{ id: 'mistakes', label: `📕 오답 노트 (${progress.mistakeQuestionIds.length})` },
+					{ id: 'mistakes', label: `🔥 오답 깨부수기 (${progress.mistakeQuestionIds.length})` },
 					{ id: 'dve-2024-past', label: '기출복원 (33)' },
 					{ id: 'dve-2024-practice', label: '연습·팝퀴즈 (45)' },
 					{ id: 'dve-2024-mock', label: '예상 모의고사 (35)' }
@@ -215,7 +309,9 @@
 						onclick={() => (sourceFilter = item.id as SourceFilter)}
 						class="rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer {sourceFilter ===
 						item.id
-							? 'border-slate-900 bg-slate-900 text-white'
+							? item.id === 'mistakes'
+								? 'border-rose-600 bg-rose-600 text-white'
+								: 'border-slate-900 bg-slate-900 text-white'
 							: 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'}"
 					>
 						{item.label}
@@ -244,8 +340,9 @@
 
 			<div>
 				<span class="block text-xs font-semibold text-slate-700">진행 모드</span>
-				<div class="mt-2 grid grid-cols-3 gap-2">
+				<div class="mt-2 grid grid-cols-4 gap-1.5 sm:gap-2">
 					{#each [
+						{ id: 'sprint3', label: '3문항', sub: '퀵 학습' },
 						{ id: 'sprint10', label: '10문항', sub: '가볍게' },
 						{ id: 'sprint20', label: '20문항', sub: '집중' },
 						{ id: 'survival', label: '서바이벌', sub: '하트 3개' }
@@ -253,7 +350,7 @@
 						<button
 							type="button"
 							onclick={() => (gameMode = mode.id as GameMode)}
-							class="rounded-xl border px-2.5 py-2 text-center transition-colors cursor-pointer {gameMode ===
+							class="rounded-xl border px-2 py-2 text-center transition-colors cursor-pointer {gameMode ===
 							mode.id
 								? 'border-slate-900 bg-slate-900 text-white'
 								: 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'}"
@@ -286,11 +383,11 @@
 			<div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
 				<p class="hidden sm:block text-xs text-slate-500">
 					단축키: <kbd class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px]">1~4</kbd> 답 선택 ·
-					<kbd class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px]">Enter</kbd> 다음 문항
+					<kbd class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px]">Enter / Space</kbd> 다음 문항
 				</p>
 				<button
 					type="button"
-					onclick={startSession}
+					onclick={() => startSession()}
 					class="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-3 sm:py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 active:scale-[0.99] cursor-pointer"
 				>
 					챌린지 시작하기
@@ -303,7 +400,7 @@
 	<!-- Session Summary -->
 	{@const attempted = gameMode === 'survival' && hearts <= 0 ? currentIndex + 1 : deck.length}
 	{@const accuracy = attempted > 0 ? Math.round((sessionCorrect / attempted) * 100) : 0}
-	<div class="rounded-2xl border border-slate-200/90 bg-white p-8 text-center shadow-xs">
+	<div class="rounded-2xl border border-slate-200/90 bg-white p-7 sm:p-8 text-center shadow-xs">
 		<div
 			class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-2xl"
 		>
@@ -337,8 +434,8 @@
 		<div class="mt-7 flex flex-wrap items-center justify-center gap-3">
 			<button
 				type="button"
-				onclick={startSession}
-				class="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 cursor-pointer"
+				onclick={() => startSession()}
+				class="w-full sm:w-auto rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 cursor-pointer"
 			>
 				같은 조건으로 다시 도전
 			</button>
@@ -348,24 +445,25 @@
 					sessionActive = false;
 					sessionFinished = false;
 				}}
-				class="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
+				class="w-full sm:w-auto rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
 			>
 				설정으로 돌아가기
 			</button>
 		</div>
 	</div>
 {:else if currentQuestion}
+	{@const mistakeCount = progress.mistakeCounts[currentQuestion.id] ?? 0}
 	<!-- Active Quiz View -->
 	<div class="space-y-4">
 		<!-- Top Live Bar -->
 		<div
-			class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-5 py-3.5 shadow-xs"
+			class="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200/90 bg-white px-4 py-3 sm:px-5 sm:py-3.5 shadow-xs"
 		>
 			<div class="flex items-center gap-3">
 				<span class="font-mono text-xs font-bold tabular-nums text-slate-900">
 					{currentIndex + 1} / {deck.length}
 				</span>
-				<div class="h-2 w-28 overflow-hidden rounded-full bg-slate-100 sm:w-40">
+				<div class="h-2 w-24 overflow-hidden rounded-full bg-slate-100 sm:w-40">
 					<div
 						class="h-full rounded-full bg-slate-900 transition-all duration-300"
 						style="width: {((currentIndex + 1) / deck.length) * 100}%"
@@ -378,16 +476,24 @@
 				{/if}
 			</div>
 
-			<div class="flex items-center gap-2.5">
-				{#if combo > 0}
+			<div class="flex items-center gap-2">
+				{#if combo >= 2}
 					<span
-						class="rounded-full bg-amber-50 px-3 py-1 font-mono text-xs font-bold text-amber-700"
+						class="rounded-full bg-amber-100 px-3 py-1 font-mono text-xs font-extrabold text-amber-800 ring-2 ring-amber-300 transition-transform duration-200 {comboPulse
+							? 'scale-110'
+							: 'scale-100'}"
 					>
-						🔥 {combo} COMBO
+						🔥 {combo} COMBO!
+					</span>
+				{:else if combo === 1}
+					<span
+						class="rounded-full bg-amber-50 px-2.5 py-1 font-mono text-xs font-bold text-amber-700"
+					>
+						1연속
 					</span>
 				{/if}
 				<span
-					class="rounded-full bg-emerald-50 px-3 py-1 font-mono text-xs font-bold text-emerald-700"
+					class="rounded-full bg-emerald-50 px-2.5 py-1 font-mono text-xs font-bold text-emerald-700"
 				>
 					+{sessionXp} XP
 				</span>
@@ -404,42 +510,86 @@
 		<!-- Question Card -->
 		<article class="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-6 shadow-xs">
 			<div class="flex flex-wrap items-center justify-between gap-2">
-				<span class="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-					{currentQuestion.category}
-				</span>
-				<span class="text-xs text-slate-400">{currentQuestion.examTitle}</span>
+				<div class="flex flex-wrap items-center gap-2">
+					<span class="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+						{currentQuestion.category}
+					</span>
+					{#if mistakeCount > 0}
+						<span class="rounded-md bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700">
+							오답 누적 {mistakeCount}회
+						</span>
+					{/if}
+				</div>
+
+				{#if !isAnswered}
+					<button
+						type="button"
+						disabled={hintStage >= 2}
+						onclick={requestHint}
+						class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer disabled:cursor-default disabled:opacity-50 {hintStage ===
+						0
+							? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+							: hintStage === 1
+								? 'border-amber-400 bg-amber-100 text-amber-900 hover:bg-amber-200'
+								: 'border-slate-200 bg-slate-50 text-slate-400'}"
+					>
+						💡 {hintStage === 0
+							? '힌트 보기 (1/2)'
+							: hintStage === 1
+								? '오답 1개 소거 (2/2)'
+								: '힌트 사용 완료'}
+					</button>
+				{/if}
 			</div>
 
 			<h3 class="mt-4 text-[15px] sm:text-lg font-bold leading-relaxed text-slate-900">
 				{currentQuestion.question}
 			</h3>
 
+			{#if hintStage >= 1 && !isAnswered}
+				<div class="mt-3.5 rounded-xl border border-amber-200/90 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">
+					<span class="font-bold">💡 1단계 힌트:</span>
+					<span class="ml-1">{stage1HintText}</span>
+					{#if hintStage === 2 && eliminatedChoiceIdx !== null}
+						<span class="mt-1 block text-amber-800">
+							✂️ <strong>2단계 힌트:</strong> 오답 보기 {CHOICE_LABELS[eliminatedChoiceIdx]}번을
+							소거했습니다.
+						</span>
+					{/if}
+				</div>
+			{/if}
+
 			<div class="mt-5 space-y-2.5">
 				{#each currentQuestion.choices as choice, idx}
 					{@const isSelected = selectedChoice === idx}
 					{@const isCorrectChoice = idx === currentQuestion.answer}
+					{@const isEliminated = !isAnswered && eliminatedChoiceIdx === idx}
 					<button
 						type="button"
-						disabled={isAnswered}
+						disabled={isAnswered || isEliminated}
 						onclick={() => selectOption(idx)}
 						class="flex min-h-[48px] w-full items-start gap-3 rounded-xl border px-3.5 py-3 sm:px-4 sm:py-3.5 text-left text-sm transition-all active:scale-[0.99] cursor-pointer disabled:cursor-default
-							{!isAnswered
-							? 'border-slate-200 bg-white text-slate-800 hover:border-slate-900 hover:bg-slate-50'
-							: isCorrectChoice
-								? 'border-emerald-500 bg-emerald-50/90 font-semibold text-emerald-950'
-								: isSelected
-									? 'border-rose-400 bg-rose-50/90 text-rose-900'
-									: 'border-slate-100 bg-slate-50/50 text-slate-400'}"
+							{isEliminated
+							? 'border-slate-100 bg-slate-50 text-slate-300 line-through opacity-60'
+							: !isAnswered
+								? 'border-slate-200 bg-white text-slate-800 hover:border-slate-900 hover:bg-slate-50'
+								: isCorrectChoice
+									? 'border-emerald-500 bg-emerald-50/90 font-semibold text-emerald-950'
+									: isSelected
+										? 'border-rose-400 bg-rose-50/90 text-rose-900'
+										: 'border-slate-100 bg-slate-50/50 text-slate-400'}"
 					>
 						<span
 							class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold
-								{!isAnswered
-								? 'border border-slate-300 bg-white text-slate-600'
-								: isCorrectChoice
-									? 'bg-emerald-600 text-white'
-									: isSelected
-										? 'bg-rose-500 text-white'
-										: 'border border-slate-200 bg-white text-slate-400'}"
+								{isEliminated
+								? 'border border-slate-200 bg-slate-100 text-slate-300'
+								: !isAnswered
+									? 'border border-slate-300 bg-white text-slate-600'
+									: isCorrectChoice
+										? 'bg-emerald-600 text-white'
+										: isSelected
+											? 'bg-rose-500 text-white'
+											: 'border border-slate-200 bg-white text-slate-400'}"
 						>
 							{CHOICE_LABELS[idx]}
 						</span>
@@ -461,7 +611,7 @@
 							class="text-sm font-bold {gotRight ? 'text-emerald-800' : 'text-rose-800'}"
 						>
 							{gotRight
-								? `정답입니다! (+${lastXpGain} XP)`
+								? `정답입니다! (+${lastXpGain} XP${combo >= 2 ? ` · 🔥 ${combo} COMBO!` : ''})`
 								: `아쉽습니다! 정답은 ${CHOICE_LABELS[currentQuestion.answer]}번입니다.`}
 						</span>
 						{#if !gotRight}
