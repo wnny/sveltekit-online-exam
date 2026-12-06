@@ -3,6 +3,8 @@ import studyJson from '#lib/data/study.json';
 import type { StudyDataFile } from '#lib/types/study.ts';
 import type { PageServerLoad } from './$types';
 
+export const prerender = true;
+
 export const load: PageServerLoad = () => {
 	const exams = getExamSummaries();
 	const studyData = studyJson as StudyDataFile;

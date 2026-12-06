@@ -9,6 +9,8 @@ function extractChapter(category: string): number {
 	return match ? Number(match[1]) : 1;
 }
 
+export const prerender = true;
+
 export const load: PageServerLoad = () => {
 	const rawExams = examsJson as RawExamsFile;
 	const studyData = studyJson as StudyDataFile;
