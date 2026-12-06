@@ -50,17 +50,17 @@
 </script>
 
 <svelte:head>
-	<title>온라인 모의고사 | 웹 개발 · IT 기초 평가</title>
+	<title>EXAMSHEET | 디지털영상편집 온라인 시험 · 학습 스튜디오</title>
 	<meta
 		name="description"
-		content="정적 JSON 기반 서버 채점으로 안전하게 응시하는 웹 개발 및 IT 기초 온라인 모의고사 플랫폼"
+		content="디지털영상편집 기출복원·연습문제·예상 모의고사 서버 채점과 콤보 퀴즈, 3D 플래시카드, 빈칸 요약 노트를 제공하는 학습 플랫폼"
 	/>
 </svelte:head>
 
 <div class="min-h-screen bg-slate-50">
 	<!-- Top Brand Header -->
-	<header class="border-b border-slate-200/80 bg-white">
-		<div class="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
+	<header class="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur-xs">
+		<div class="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5 sm:px-6">
 			<a href="/" class="flex items-center gap-2.5">
 				<span
 					class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 font-mono text-xs font-bold tracking-tight text-white"
@@ -69,16 +69,25 @@
 				</span>
 				<div>
 					<span class="block text-sm font-bold tracking-tight text-slate-900">EXAMSHEET</span>
-					<span class="block text-[11px] text-slate-500">온라인 모의고사</span>
+					<span class="block text-[11px] text-slate-500">디지털영상편집 학습 플랫폼</span>
 				</div>
 			</a>
 
-			<div class="flex items-center gap-3 text-xs text-slate-500">
-				<span class="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 font-medium text-slate-600">
-					<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-					서버 안전 채점
-				</span>
-			</div>
+			<nav aria-label="주요 메뉴" class="flex items-center gap-1.5 rounded-xl bg-slate-100 p-1">
+				<a
+					href="/"
+					aria-current="page"
+					class="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 shadow-2xs"
+				>
+					📝 시험 응시
+				</a>
+				<a
+					href="/study"
+					class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:text-slate-900"
+				>
+					🎮 학습 스튜디오
+				</a>
+			</nav>
 		</div>
 	</header>
 
@@ -94,8 +103,36 @@
 			</p>
 		</section>
 
+		<!-- Study Studio Promo Banner -->
+		<section aria-label="학습 스튜디오 바로가기" class="mt-7">
+			<a
+				href="/study"
+				class="group flex flex-col justify-between gap-4 rounded-2xl border border-slate-900 bg-slate-900 p-6 text-white shadow-xs transition-all hover:bg-slate-800 sm:flex-row sm:items-center"
+			>
+				<div>
+					<span
+						class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300"
+					>
+						✨ NEW · 쉽고 재미있게 기말 대비
+					</span>
+					<h2 class="mt-2 text-lg font-bold tracking-tight sm:text-xl">
+						🎮 디지털영상편집 학습 스튜디오 열기
+					</h2>
+					<p class="mt-1 text-xs leading-relaxed text-slate-300 sm:text-sm">
+						⚡ 스피드 콤보 퀴즈 · 🃏 3D 암기 플래시카드(50장) · 📖 1~15강 빈칸 요약 노트 · 🎯
+						타임어택 짝맞추기 · 📕 자동 오답 노트
+					</p>
+				</div>
+				<span
+					class="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-900 transition-transform group-hover:translate-x-0.5"
+				>
+					공부 시작하기 →
+				</span>
+			</a>
+		</section>
+
 		<!-- Exam Cards Grid -->
-		<section aria-label="응시 가능한 시험 목록" class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
+		<section aria-label="응시 가능한 시험 목록" class="mt-7 grid grid-cols-1 gap-6 md:grid-cols-2">
 			{#each data.exams as exam (exam.id)}
 				{@const stats = bestStats[exam.id]}
 				{@const draft = drafts[exam.id]}
