@@ -57,7 +57,7 @@
 					"id": "web-q4",
 					"number": 4,
 					"category": "CSS Flexbox",
-					"question": "CSS Flexbox 컨테이너에 `flex-direction: column`이 설정되어 있을 때, 교차축(Cross Axis, 가로 방향) 기준으로 자식 요소들을 중앙 정렬하기 위해 사용하는 속성은?",
+					"question": "CSS Flexbox 컨테이너에 flex-direction: column이 설정되어 있을 때, 교차축(Cross Axis, 가로 방향) 기준으로 자식 요소들을 중앙 정렬하기 위해 사용하는 속성은?",
 					"choices": [
 						"justify-content: center",
 						"align-items: center",
@@ -65,7 +65,7 @@
 						"place-self: stretch"
 					],
 					"answer": 1,
-					"explanation": "`flex-direction: column`일 때 주축(Main Axis)은 세로, 교차축(Cross Axis)은 가로가 됩니다. 교차축 정렬은 `align-items`로 제어하므로 가로 중앙 정렬에는 `align-items: center`를 사용합니다."
+					"explanation": "flex-direction: column일 때 주축(Main Axis)은 세로, 교차축(Cross Axis)은 가로가 됩니다. 교차축 정렬은 align-items로 제어하므로 가로 중앙 정렬에는 align-items: center를 사용합니다."
 				},
 				{
 					"id": "web-q5",

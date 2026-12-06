@@ -116,34 +116,32 @@
 							</div>
 
 							<!-- Best Score Badge from localStorage -->
-							{#if hydrated}
-								{#if stats}
-									<span
-										class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold tabular-nums {stats.bestPassed
-											? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-											: 'border-amber-200 bg-amber-50 text-amber-800'}"
+							{#if hydrated && stats}
+								<span
+									class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold tabular-nums {stats.bestPassed
+										? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+										: 'border-amber-200 bg-amber-50 text-amber-800'}"
+								>
+									<svg
+										class="h-3.5 w-3.5"
+										viewBox="0 0 20 20"
+										fill="currentColor"
+										aria-hidden="true"
 									>
-										<svg
-											class="h-3.5 w-3.5"
-											viewBox="0 0 20 20"
-											fill="currentColor"
-											aria-hidden="true"
-										>
-											<path
-												fill-rule="evenodd"
-												d="M10 1a.75.75 0 01.673.418l1.882 3.815 4.21.612a.75.75 0 01.416 1.279l-3.046 2.97.719 4.192a.75.75 0 01-1.088.791L10 13.347l-3.766 1.98a.75.75 0 01-1.088-.79l.72-4.194L2.82 7.124a.75.75 0 01.416-1.28l4.21-.611L9.327 1.42A.75.75 0 0110 1z"
-												clip-rule="evenodd"
-											/>
-										</svg>
-										최고 {stats.bestScore}점
-									</span>
-								{:else}
-									<span
-										class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-500"
-									>
-										미응시
-									</span>
-								{/if}
+										<path
+											fill-rule="evenodd"
+											d="M10 1a.75.75 0 01.673.418l1.882 3.815 4.21.612a.75.75 0 01.416 1.279l-3.046 2.97.719 4.192a.75.75 0 01-1.088.791L10 13.347l-3.766 1.98a.75.75 0 01-1.088-.79l.72-4.194L2.82 7.124a.75.75 0 01.416-1.28l4.21-.611L9.327 1.42A.75.75 0 0110 1z"
+											clip-rule="evenodd"
+										/>
+									</svg>
+									최고 {stats.bestScore}점
+								</span>
+							{:else}
+								<span
+									class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-500"
+								>
+									미응시
+								</span>
 							{/if}
 						</div>
 
