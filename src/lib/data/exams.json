@@ -1,0 +1,159 @@
+{
+	"exams": [
+		{
+			"id": "web-dev-basics",
+			"title": "웹 개발 기초 실력 평가",
+			"subtitle": "HTTP · 브라우저 보안 · CSS · JavaScript",
+			"description": "프론트엔드와 백엔드 웹 개발자라면 반드시 알아야 할 HTTP 프로토콜, 브라우저 동일 출처 정책, CSS 레이아웃, JavaScript 비동기 실행 원리를 점검합니다.",
+			"category": "웹 개발",
+			"difficulty": "초급 · 중급",
+			"durationSeconds": 300,
+			"passingScore": 60,
+			"questions": [
+				{
+					"id": "web-q1",
+					"number": 1,
+					"category": "HTTP 상태 코드",
+					"question": "REST API에서 클라이언트가 인증 자격 증명(토큰 등)이 유효하지 않거나 누락된 상태로 보호된 리소스에 접근했을 때 반환하는 가장 적절한 HTTP 상태 코드는?",
+					"choices": [
+						"400 Bad Request",
+						"401 Unauthorized",
+						"403 Forbidden",
+						"404 Not Found"
+					],
+					"answer": 1,
+					"explanation": "401 Unauthorized는 클라이언트가 아직 인증되지 않았거나 인증 정보가 유효하지 않을 때 반환합니다. 반면 403 Forbidden은 인증은 완료되었으나 해당 리소스에 대한 접근 권한이 없을 때 사용합니다."
+				},
+				{
+					"id": "web-q2",
+					"number": 2,
+					"category": "JavaScript 이벤트 루프",
+					"question": "아래 JavaScript 코드를 브라우저 환경에서 실행했을 때 콘솔에 출력되는 순서로 올바른 것은?",
+					"codeSnippet": "console.log('A');\nsetTimeout(() => console.log('B'), 0);\nPromise.resolve().then(() => console.log('C'));\nconsole.log('D');",
+					"choices": [
+						"A → B → C → D",
+						"A → D → B → C",
+						"A → D → C → B",
+						"A → C → D → B"
+					],
+					"answer": 2,
+					"explanation": "동기 코드('A', 'D')가 콜 스택에서 먼저 실행된 뒤, 이벤트 루프는 매크로태스크 큐(setTimeout의 'B')보다 마이크로태스크 큐(Promise.then의 'C')를 우선 처리합니다. 따라서 출력 순서는 A → D → C → B입니다."
+				},
+				{
+					"id": "web-q3",
+					"number": 3,
+					"category": "브라우저 보안",
+					"question": "브라우저의 동일 출처 정책(Same-Origin Policy)에서 두 URL이 '동일 출처(Same-Origin)'로 판단되기 위해 반드시 일치해야 하는 구성 요소 조합은?",
+					"choices": [
+						"프로토콜(Scheme), 호스트(Host), 포트(Port)",
+						"프로토콜(Scheme), 호스트(Host), 경로(Path)",
+						"호스트(Host), 포트(Port), 쿼리 스트링(Query)",
+						"프로토콜(Scheme), 경로(Path), 프래그먼트(Hash)"
+					],
+					"answer": 0,
+					"explanation": "출처(Origin)는 프로토콜(예: https), 호스트(예: example.com), 포트(예: 443) 세 가지로 결정됩니다. 경로(Path)나 쿼리 스트링이 달라도 이 세 요소가 같으면 동일 출처로 간주됩니다."
+				},
+				{
+					"id": "web-q4",
+					"number": 4,
+					"category": "CSS Flexbox",
+					"question": "CSS Flexbox 컨테이너에 `flex-direction: column`이 설정되어 있을 때, 교차축(Cross Axis, 가로 방향) 기준으로 자식 요소들을 중앙 정렬하기 위해 사용하는 속성은?",
+					"choices": [
+						"justify-content: center",
+						"align-items: center",
+						"flex-wrap: center",
+						"place-self: stretch"
+					],
+					"answer": 1,
+					"explanation": "`flex-direction: column`일 때 주축(Main Axis)은 세로, 교차축(Cross Axis)은 가로가 됩니다. 교차축 정렬은 `align-items`로 제어하므로 가로 중앙 정렬에는 `align-items: center`를 사용합니다."
+				},
+				{
+					"id": "web-q5",
+					"number": 5,
+					"category": "HTTP 메서드",
+					"question": "HTTP 메서드 중 동일한 요청을 여러 번 반복 실행하더라도 서버 리소스의 최종 상태가 한 번 실행했을 때와 동일하게 유지되는 '멱등성(Idempotency)'을 일반적으로 보장하지 않는 메서드는?",
+					"choices": ["GET", "PUT", "DELETE", "POST"],
+					"answer": 3,
+					"explanation": "GET, PUT, DELETE는 여러 번 호출해도 리소스의 최종 상태가 동일하므로 멱등합니다. 반면 POST는 호출할 때마다 새로운 리소스가 생성되거나 부수 효과가 누적될 수 있어 멱등성을 보장하지 않습니다."
+				}
+			]
+		},
+		{
+			"id": "it-cs-fundamentals",
+			"title": "IT · 컴퓨터공학 핵심 상식",
+			"subtitle": "자료구조 · 운영체제 · 네트워크 · DB · 보안",
+			"description": "개발 실무와 기술 면접에서 자주 출제되는 자료구조 시간복잡도, OS 프로세스와 스레드, TCP/UDP, 데이터베이스 트랜잭션, 비밀번호 보안 저장 방식을 평가합니다.",
+			"category": "IT · CS 기초",
+			"difficulty": "중급",
+			"durationSeconds": 300,
+			"passingScore": 60,
+			"questions": [
+				{
+					"id": "cs-q1",
+					"number": 1,
+					"category": "자료구조",
+					"question": "해시 충돌이 거의 발생하지 않는 이상적인 상황에서, 해시 테이블(Hash Table)의 평균 탐색(Lookup) 및 삽입(Insert) 시간복잡도로 올바른 것은?",
+					"choices": ["O(1)", "O(log n)", "O(n)", "O(n log n)"],
+					"answer": 0,
+					"explanation": "해시 테이블은 키를 해시 함수로 변환해 버킷 인덱스를 직접 계산하므로 평균적으로 O(1)의 상수 시간에 탐색 및 삽입이 가능합니다. 단, 모든 키가 충돌하는 최악의 경우 O(n)까지 저하될 수 있습니다."
+				},
+				{
+					"id": "cs-q2",
+					"number": 2,
+					"category": "운영체제",
+					"question": "운영체제에서 같은 프로세스 내에 생성된 여러 스레드(Thread)들이 서로 공유하지 않고 각 스레드마다 독립적으로 할당받는 메모리 영역은?",
+					"choices": [
+						"코드(Code) 영역",
+						"데이터(Data) 영역",
+						"힙(Heap) 영역",
+						"스택(Stack) 영역"
+					],
+					"answer": 3,
+					"explanation": "같은 프로세스의 스레드들은 Code, Data, Heap 영역을 공유하지만, 함수 호출 정보와 지역 변수를 저장하는 Stack 영역과 레지스터 상태(PC 포함)는 각 스레드마다 독립적으로 유지됩니다."
+				},
+				{
+					"id": "cs-q3",
+					"number": 3,
+					"category": "네트워크",
+					"question": "전송 계층 프로토콜인 TCP와 UDP를 비교한 설명 중 가장 올바른 것은?",
+					"choices": [
+						"UDP는 3-Way Handshake를 통해 연결을 수립한 뒤 데이터를 전송한다.",
+						"TCP는 순서 보장과 재전송을 통해 신뢰성 있는 전송을 제공한다.",
+						"TCP는 헤더 오버헤드가 없어 실시간 음성·영상 스트리밍에 주로 사용된다.",
+						"UDP는 흐름 제어와 혼잡 제어 기능을 기본으로 내장하고 있다."
+					],
+					"answer": 1,
+					"explanation": "TCP는 연결 지향형 프로토콜로 3-Way Handshake, 순서 보장, 오류 재전송, 흐름·혼잡 제어를 통해 신뢰성을 보장합니다. 반면 UDP는 비연결형으로 오버헤드가 작아 실시간 스트리밍 등에 적합합니다."
+				},
+				{
+					"id": "cs-q4",
+					"number": 4,
+					"category": "데이터베이스",
+					"question": "관계형 데이터베이스 트랜잭션의 ACID 속성 중 '트랜잭션 내의 모든 연산이 완전히 수행되거나, 하나라도 실패하면 전혀 수행되지 않은 상태로 롤백되어야 한다'는 원칙은?",
+					"choices": [
+						"원자성 (Atomicity)",
+						"일관성 (Consistency)",
+						"격리성 (Isolation)",
+						"지속성 (Durability)"
+					],
+					"answer": 0,
+					"explanation": "원자성(Atomicity)은 트랜잭션이 'All or Nothing' 단위로 처리됨을 보장합니다. 일관성은 제약조건 유지, 격리성은 동시 실행 간 간섭 방지, 지속성은 커밋된 결과의 영구 반영을 의미합니다."
+				},
+				{
+					"id": "cs-q5",
+					"number": 5,
+					"category": "정보보안",
+					"question": "웹 서비스에서 사용자 비밀번호를 데이터베이스에 저장할 때 권장되는 보안 방식으로 가장 적절한 것은?",
+					"choices": [
+						"평문(Plaintext) 그대로 저장하고 DB 접근 권한만 제한한다.",
+						"대칭키(AES)로 암호화하여 필요 시 원본 비밀번호를 복호화한다.",
+						"고유한 솔트(Salt)를 추가한 느린 단방향 해시(bcrypt, Argon2 등)로 저장한다.",
+						"Base64로 인코딩하여 문자열이 직접 노출되지 않도록 저장한다."
+					],
+					"answer": 2,
+					"explanation": "비밀번호는 복호화가 불가능한 단방향 해시로 저장해야 하며, 레인보우 테이블 공격과 무차별 대입 공격을 방어하기 위해 사용자별 고유 솔트(Salt)와 의도적으로 연산 비용이 높은 bcrypt, Argon2 같은 키 파생 함수를 사용해야 합니다."
+				}
+			]
+		}
+	]
+}
