@@ -28,7 +28,13 @@
 		onAnswerRecorded
 	}: Props = $props();
 
-	type SourceFilter = 'all' | 'mistakes' | 'dve-2024-past' | 'dve-2024-practice' | 'dve-2024-mock';
+	type SourceFilter =
+		| 'all'
+		| 'mistakes'
+		| 'dve-2024-past'
+		| 'dve-2024-practice'
+		| 'dve-2024-mock'
+		| 'dve-2024-final25';
 	type GameMode = 'sprint3' | 'sprint10' | 'sprint20' | 'survival';
 
 	let sourceFilter = $state<SourceFilter>('all');
@@ -302,7 +308,8 @@
 					{ id: 'mistakes', label: `🔥 오답 깨부수기 (${progress.mistakeQuestionIds.length})` },
 					{ id: 'dve-2024-past', label: '기출복원 (33)' },
 					{ id: 'dve-2024-practice', label: '연습·팝퀴즈 (45)' },
-					{ id: 'dve-2024-mock', label: '예상 모의고사 (35)' }
+					{ id: 'dve-2024-mock', label: '예상 모의고사 (35)' },
+					{ id: 'dve-2024-final25', label: '실전 압축 (25)' }
 				] as item (item.id)}
 					<button
 						type="button"
