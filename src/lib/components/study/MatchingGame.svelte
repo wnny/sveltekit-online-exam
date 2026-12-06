@@ -192,7 +192,7 @@
 			</button>
 		</div>
 	{:else}
-		<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+		<div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4">
 			{#each tiles as tile (tile.uid)}
 				{@const isMatched = matchedSet.has(tile.pairId)}
 				{@const isSelected = selectedUid === tile.uid}
@@ -201,7 +201,7 @@
 					type="button"
 					disabled={isMatched}
 					onclick={() => handleTileClick(tile)}
-					class="flex min-h-[108px] flex-col justify-between rounded-2xl border p-4 text-left transition-all duration-150 cursor-pointer disabled:cursor-default
+					class="flex min-h-[92px] sm:min-h-[108px] flex-col justify-between rounded-2xl border p-3 sm:p-4 text-left transition-all duration-150 active:scale-[0.97] cursor-pointer disabled:cursor-default
 						{isMatched
 						? 'scale-95 border-emerald-200 bg-emerald-50/50 opacity-40'
 						: isWrong

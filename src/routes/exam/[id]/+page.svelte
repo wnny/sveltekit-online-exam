@@ -27,6 +27,7 @@
 	let isSubmitting = $state(false);
 	let autoSubmittedFlag = $state(false);
 	let showSubmitModal = $state(false);
+	let showMobileOmr = $state(false);
 	let hasTriggeredAutoSubmit = $state(false);
 	let lastSavedText = $state<string | null>(null);
 
@@ -219,15 +220,15 @@
 		<ExamResultView result={form.graded} />
 	</div>
 {:else}
-	<div class="min-h-screen bg-slate-50 pb-16">
+	<div class="min-h-screen bg-slate-50 pb-28 lg:pb-16">
 		<!-- Sticky Top Exam Header -->
 		<header
 			class="sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 backdrop-blur-xs"
 		>
-			<div class="mx-auto max-w-6xl px-4 py-3 sm:px-6">
-				<div class="flex flex-wrap items-center justify-between gap-3">
+			<div class="mx-auto max-w-6xl px-3.5 py-2.5 sm:px-6 sm:py-3">
+				<div class="flex items-center justify-between gap-2 sm:gap-3">
 					<!-- Left: Back + Exam Title -->
-					<div class="flex min-w-0 items-center gap-3">
+					<div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
 						<a
 							href="/"
 							title="시험 목록으로 이동 (현재 답안은 자동 저장됩니다)"
@@ -245,7 +246,7 @@
 								<path stroke-linecap="round" stroke-linejoin="round" d="M12.5 5l-5 5 5 5" />
 							</svg>
 						</a>
-						<div class="min-w-0">
+						<div class="min-w-0 flex-1">
 							<h1 class="truncate text-sm sm:text-base font-bold tracking-tight text-slate-900">
 								{data.exam.title}
 							</h1>
@@ -256,7 +257,7 @@
 					</div>
 
 					<!-- Right: Countdown Timer + Progress + Submit Button -->
-					<div class="flex items-center gap-2.5 sm:gap-4">
+					<div class="flex shrink-0 items-center gap-2 sm:gap-4">
 						<!-- Desktop Progress Bar -->
 						<div class="hidden md:flex items-center gap-3">
 							<div class="w-36">
@@ -474,8 +475,8 @@
 					{/if}
 				</section>
 
-				<!-- Right Sticky OMR Panel (Bottom on Mobile) -->
-				<div class="lg:sticky lg:top-24">
+				<!-- Right Sticky OMR Panel (Desktop) -->
+				<div class="hidden lg:block lg:sticky lg:top-24">
 					<OmrPanel
 						questions={data.exam.questions}
 						{answers}
@@ -489,6 +490,129 @@
 				</div>
 			</div>
 		</main>
+
+		<!-- Mobile Sticky Bottom Action Bar -->
+		<div
+			class="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/90 bg-white/95 px-3.5 pt-2.5 pb-[calc(0.65rem+env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur-xs lg:hidden"
+		>
+			<div class="mx-auto flex max-w-xl items-center gap-2">
+				<button
+					type="button"
+					onclick={() => (showMobileOmr = true)}
+					class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-900 active:scale-95 cursor-pointer"
+				>
+					<span>OMR</span>
+					<span class="rounded-md bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] text-white">
+						{answeredCount}/{totalQuestions}
+					</span>
+				</button>
+
+				{#if viewMode === 'single'}
+					<button
+						type="button"
+						disabled={activeIndex === 0}
+						onclick={() => jumpToQuestion(activeIndex - 1)}
+						class="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 disabled:opacity-40 active:scale-95 cursor-pointer"
+					>
+						← 이전
+					</button>
+					{#if activeIndex < totalQuestions - 1}
+						<button
+							type="button"
+							onclick={() => jumpToQuestion(activeIndex + 1)}
+							class="flex-1 rounded-xl bg-slate-900 px-3 py-2.5 text-xs font-semibold text-white active:scale-95 cursor-pointer"
+						>
+							다음 →
+						</button>
+					{:else}
+						<button
+							type="button"
+							disabled={isSubmitting}
+							onclick={openSubmitModal}
+							class="flex-1 rounded-xl bg-slate-900 px-3 py-2.5 text-xs font-semibold text-white active:scale-95 cursor-pointer"
+						>
+							제출하기
+						</button>
+					{/if}
+				{:else}
+					{#if unansweredCount > 0}
+						<button
+							type="button"
+							onclick={jumpToNextUnanswered}
+							class="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 active:scale-95 cursor-pointer"
+						>
+							미풀이 이동 ({unansweredCount})
+						</button>
+					{:else}
+						<span
+							class="flex-1 rounded-xl bg-emerald-50 px-3 py-2.5 text-center text-xs font-semibold text-emerald-700"
+						>
+							전체 풀이 완료 ✓
+						</span>
+					{/if}
+					<button
+						type="button"
+						disabled={isSubmitting}
+						onclick={openSubmitModal}
+						class="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white active:scale-95 cursor-pointer"
+					>
+						제출
+					</button>
+				{/if}
+			</div>
+		</div>
+
+		<!-- Mobile Slide-up OMR Bottom Sheet -->
+		{#if showMobileOmr}
+			<div
+				class="fixed inset-0 z-50 flex flex-col justify-end bg-slate-900/45 backdrop-blur-[1px] lg:hidden"
+				role="dialog"
+				aria-modal="true"
+				aria-label="모바일 OMR 답안 표기란"
+			>
+				<button
+					type="button"
+					aria-label="OMR 닫기"
+					onclick={() => (showMobileOmr = false)}
+					class="flex-1 cursor-default"
+				></button>
+				<div
+					class="max-h-[84vh] overflow-y-auto rounded-t-3xl bg-white px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl"
+				>
+					<div class="mb-2 flex items-center justify-between">
+						<div class="mx-auto h-1 w-10 rounded-full bg-slate-300"></div>
+					</div>
+					<div class="mb-2 flex justify-end">
+						<button
+							type="button"
+							onclick={() => (showMobileOmr = false)}
+							class="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600"
+						>
+							닫기 ✕
+						</button>
+					</div>
+					<OmrPanel
+						questions={data.exam.questions}
+						{answers}
+						{flagged}
+						{activeIndex}
+						onSelectQuestion={(idx) => {
+							showMobileOmr = false;
+							jumpToQuestion(idx);
+						}}
+						onJumpToUnanswered={() => {
+							showMobileOmr = false;
+							jumpToNextUnanswered();
+						}}
+						onRequestSubmit={() => {
+							showMobileOmr = false;
+							openSubmitModal();
+						}}
+						{isSubmitting}
+					/>
+				</div>
+			</div>
+		{/if}
 
 		<!-- Hidden SvelteKit Form Action for Server Grading -->
 		<form

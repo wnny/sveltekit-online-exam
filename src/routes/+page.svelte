@@ -69,21 +69,21 @@
 				</span>
 				<div>
 					<span class="block text-sm font-bold tracking-tight text-slate-900">EXAMSHEET</span>
-					<span class="block text-[11px] text-slate-500">디지털영상편집 학습 플랫폼</span>
+					<span class="hidden sm:block text-[11px] text-slate-500">디지털영상편집 학습 플랫폼</span>
 				</div>
 			</a>
 
-			<nav aria-label="주요 메뉴" class="flex items-center gap-1.5 rounded-xl bg-slate-100 p-1">
+			<nav aria-label="주요 메뉴" class="flex shrink-0 items-center gap-1 rounded-xl bg-slate-100 p-1">
 				<a
 					href="/"
 					aria-current="page"
-					class="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 shadow-2xs"
+					class="whitespace-nowrap rounded-lg bg-white px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-900 shadow-2xs"
 				>
 					📝 시험 응시
 				</a>
 				<a
 					href="/study"
-					class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:text-slate-900"
+					class="whitespace-nowrap rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:text-slate-900"
 				>
 					🎮 학습 스튜디오
 				</a>
@@ -91,7 +91,7 @@
 		</div>
 	</header>
 
-	<main class="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-12">
+	<main class="mx-auto max-w-5xl px-4 py-7 sm:px-6 sm:py-12">
 		<!-- Intro Header -->
 		<section class="max-w-2xl">
 			<h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">

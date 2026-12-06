@@ -180,17 +180,23 @@
 				{/each}
 			</div>
 
-			<div class="flex items-center gap-2.5">
+			<div class="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-2.5">
 				<button
 					type="button"
 					onclick={handleRetake}
-					class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 cursor-pointer"
+					class="flex-1 sm:flex-none rounded-xl bg-slate-900 px-4 py-2.5 sm:py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 cursor-pointer"
 				>
 					다시 응시하기
 				</button>
 				<a
+					href="/study"
+					class="flex-1 sm:flex-none text-center rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 sm:py-2 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
+				>
+					🎮 학습 스튜디오
+				</a>
+				<a
 					href="/"
-					class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"
+					class="w-full sm:w-auto text-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 sm:py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"
 				>
 					다른 시험 보기
 				</a>

@@ -60,6 +60,31 @@
 		}
 	}
 
+	let touchStartX = $state<number | null>(null);
+	let touchStartY = $state<number | null>(null);
+
+	function handleTouchStart(event: TouchEvent) {
+		const t = event.touches[0];
+		if (!t) return;
+		touchStartX = t.clientX;
+		touchStartY = t.clientY;
+	}
+
+	function handleTouchEnd(event: TouchEvent) {
+		if (touchStartX === null || touchStartY === null) return;
+		const t = event.changedTouches[0];
+		if (!t) return;
+		const dx = t.clientX - touchStartX;
+		const dy = t.clientY - touchStartY;
+		touchStartX = null;
+		touchStartY = null;
+
+		if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+			if (dx < 0) goNext();
+			else goPrev();
+		}
+	}
+
 	function handleKeydown(event: KeyboardEvent) {
 		const target = event.target as HTMLElement | null;
 		if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
@@ -88,9 +113,9 @@
 
 <div class="space-y-5">
 	<!-- Controls Bar -->
-	<div class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
+	<div class="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs">
 		<div class="flex flex-wrap items-center justify-between gap-3">
-			<div class="flex flex-wrap items-center gap-2">
+			<div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
 				{#each ['전체', '개념', '단축키', '인물·이론', '소프트웨어'] as tag}
 					<button
 						type="button"
@@ -109,7 +134,7 @@
 				{/each}
 			</div>
 
-			<div class="flex flex-wrap items-center gap-2.5">
+			<div class="flex flex-wrap items-center gap-2">
 				<select
 					aria-label="단원 필터"
 					bind:value={chapterFilter}
@@ -163,7 +188,7 @@
 
 	<!-- 3D Flip Card -->
 	{#if !currentCard}
-		<div class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+		<div class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 sm:p-10 text-center">
 			<p class="text-lg font-bold text-slate-900">🎉 선택한 조건의 카드를 모두 암기했습니다!</p>
 			<p class="mt-1.5 text-sm text-slate-600">
 				'미암기만 보기'를 해제하거나 다른 단원/태그를 선택해 복습해 보세요.
@@ -174,6 +199,8 @@
 			<button
 				type="button"
 				onclick={flipCard}
+				ontouchstart={handleTouchStart}
+				ontouchend={handleTouchEnd}
 				class="group relative block h-72 w-full text-left [perspective:1200px] cursor-pointer focus:outline-none sm:h-80"
 				aria-label="카드 뒤집기"
 			>
@@ -184,7 +211,7 @@
 				>
 					<!-- Front Face -->
 					<div
-						class="absolute inset-0 flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-7 shadow-sm [backface-visibility:hidden]"
+						class="absolute inset-0 flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-7 shadow-sm [backface-visibility:hidden]"
 					>
 						<div class="flex items-center justify-between gap-2">
 							<div class="flex items-center gap-2">
@@ -208,80 +235,86 @@
 							{/if}
 						</div>
 
-						<div class="my-auto text-center">
-							<p class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+						<div class="my-auto text-center px-1">
+							<p class="text-lg font-bold tracking-tight text-slate-900 sm:text-2xl">
 								{currentCard.front}
 							</p>
 							{#if currentCard.hint}
-								<p class="mt-2.5 text-xs font-medium text-slate-400">
+								<p class="mt-2 text-xs font-medium text-slate-400">
 									힌트: {currentCard.hint}
 								</p>
 							{/if}
 						</div>
 
 						<p class="text-center text-xs font-medium text-slate-400">
-							카드를 클릭하거나 <kbd class="rounded bg-slate-100 px-1.5 py-0.5 font-mono">Space</kbd>를 눌러 정답 확인
+							<span class="sm:hidden">탭해서 뒤집기 · 좌우 스와이프로 이동</span>
+							<span class="hidden sm:inline"
+								>카드를 클릭하거나 <kbd class="rounded bg-slate-100 px-1.5 py-0.5 font-mono"
+									>Space</kbd
+								>를 눌러 정답 확인</span
+							>
 						</p>
 					</div>
 
 					<!-- Back Face -->
 					<div
-						class="absolute inset-0 flex flex-col justify-between rounded-2xl border border-slate-900 bg-slate-900 p-7 text-white shadow-sm [backface-visibility:hidden] [transform:rotateY(180deg)]"
+						class="absolute inset-0 flex flex-col justify-between rounded-2xl border border-slate-900 bg-slate-900 p-5 sm:p-7 text-white shadow-sm [backface-visibility:hidden] [transform:rotateY(180deg)]"
 					>
 						<div class="flex items-center justify-between gap-2">
-							<span class="rounded-md bg-white/15 px-2.5 py-1 text-xs font-semibold text-white">
+							<span class="shrink-0 rounded-md bg-white/15 px-2.5 py-1 text-xs font-semibold text-white">
 								핵심 해설 · {currentCard.chapter}강
 							</span>
-							<span class="text-xs text-slate-300">{currentCard.front}</span>
+							<span class="truncate text-xs text-slate-300">{currentCard.front}</span>
 						</div>
 
-						<div class="my-auto text-center">
-							<p class="text-base font-medium leading-relaxed text-white sm:text-lg">
+						<div class="my-auto overflow-y-auto px-1 text-center">
+							<p class="text-[15px] font-medium leading-relaxed text-white sm:text-lg">
 								{currentCard.back}
 							</p>
 						</div>
 
 						<p class="text-center text-xs text-slate-400">
-							다시 클릭하면 앞면으로 돌아갑니다
+							다시 탭하면 앞면으로 돌아갑니다
 						</p>
 					</div>
 				</div>
 			</button>
 
 			<!-- Action Buttons -->
-			<div class="mt-5 flex flex-wrap items-center justify-between gap-3">
-				<button
-					type="button"
-					onclick={goPrev}
-					class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-				>
-					← 이전
-				</button>
-
-				<div class="flex items-center gap-2.5">
+			<div class="mt-4 space-y-2.5 sm:mt-5 sm:flex sm:items-center sm:justify-between sm:space-y-0">
+				<div class="grid grid-cols-2 gap-2.5 sm:order-2 sm:flex sm:items-center">
 					<button
 						type="button"
 						onclick={() => markCard(false)}
-						class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 cursor-pointer"
+						class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 sm:py-2.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 active:scale-[0.98] cursor-pointer"
 					>
-						😅 다시 볼래요 (1)
+						😅 다시 볼래요<span class="hidden sm:inline"> (1)</span>
 					</button>
 					<button
 						type="button"
 						onclick={() => markCard(true)}
-						class="rounded-xl border border-emerald-600 bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 cursor-pointer"
+						class="rounded-xl border border-emerald-600 bg-emerald-600 px-4 py-3 sm:py-2.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 active:scale-[0.98] cursor-pointer"
 					>
-						✅ 완벽 암기! (2)
+						✅ 완벽 암기!<span class="hidden sm:inline"> (2)</span>
 					</button>
 				</div>
 
-				<button
-					type="button"
-					onclick={goNext}
-					class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-				>
-					다음 →
-				</button>
+				<div class="grid grid-cols-2 gap-2.5 sm:contents">
+					<button
+						type="button"
+						onclick={goPrev}
+						class="sm:order-1 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 active:scale-[0.98] cursor-pointer"
+					>
+						← 이전
+					</button>
+					<button
+						type="button"
+						onclick={goNext}
+						class="sm:order-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 active:scale-[0.98] cursor-pointer"
+					>
+						다음 →
+					</button>
+				</div>
 			</div>
 		</div>
 	{/if}

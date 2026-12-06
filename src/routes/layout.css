@@ -10,9 +10,21 @@
 	html {
 		font-family: var(--font-sans);
 		scroll-behavior: smooth;
+		-webkit-text-size-adjust: 100%;
 	}
 
 	body {
 		font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+		overflow-x: clip;
+		word-break: keep-all;
+		overflow-wrap: break-word;
+		-webkit-tap-highlight-color: transparent;
+	}
+
+	button,
+	a,
+	select,
+	input {
+		touch-action: manipulation;
 	}
 }

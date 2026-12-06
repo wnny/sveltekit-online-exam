@@ -28,19 +28,19 @@
 <article
 	id="question-{question.number}"
 	onmouseenter={onFocus}
-	class="scroll-mt-28 rounded-2xl border bg-white p-6 sm:p-7 shadow-xs transition-all duration-200 {isActive
+	class="scroll-mt-32 rounded-2xl border bg-white p-4 sm:p-7 shadow-xs transition-all duration-200 {isActive
 		? 'border-slate-300 shadow-sm'
 		: 'border-slate-200/90'}"
 >
 	<!-- Question Header -->
-	<div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
-		<div class="flex items-center gap-2.5">
+	<div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5 sm:pb-4">
+		<div class="flex flex-wrap items-center gap-2">
 			<span
 				class="inline-flex items-center rounded-lg bg-slate-900 px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-white"
 			>
 				Q{String(question.number).padStart(2, '0')}
 			</span>
-			<span class="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+			<span class="rounded-md bg-slate-100 px-2 py-1 text-[11px] sm:text-xs font-medium text-slate-600">
 				{question.category}
 			</span>
 			<span class="text-xs font-mono tabular-nums text-slate-400">
@@ -52,7 +52,7 @@
 			type="button"
 			onclick={onToggleFlag}
 			aria-pressed={isFlagged}
-			class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer {isFlagged
+			class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer {isFlagged
 				? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
 				: 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-700'}"
 		>
@@ -70,24 +70,24 @@
 					d="M5 3.75A1.75 1.75 0 016.75 2h6.5A1.75 1.75 0 0115 3.75v13.69a.5.5 0 01-.794.404L10 14.75l-4.206 3.094A.5.5 0 015 17.44V3.75z"
 				/>
 			</svg>
-			{isFlagged ? '다시 확인 표시됨' : '다시 확인'}
+			{isFlagged ? '확인 표시됨' : '다시 확인'}
 		</button>
 	</div>
 
 	<!-- Question Body -->
-	<div class="mt-5">
-		<h2 class="text-base sm:text-[17px] font-semibold leading-relaxed text-slate-900">
+	<div class="mt-4 sm:mt-5">
+		<h2 class="text-[15px] sm:text-[17px] font-semibold leading-relaxed text-slate-900">
 			{question.question}
 		</h2>
 
 		{#if question.codeSnippet}
 			<pre
-				class="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-slate-950 p-4 font-mono text-[13px] leading-relaxed text-slate-100"><code>{question.codeSnippet}</code></pre>
+				class="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-slate-950 p-3.5 sm:p-4 font-mono text-xs sm:text-[13px] leading-relaxed text-slate-100"><code>{question.codeSnippet}</code></pre>
 		{/if}
 	</div>
 
 	<!-- Multiple Choice Options -->
-	<fieldset class="mt-6 space-y-2.5" aria-label="{question.number}번 문항 보기">
+	<fieldset class="mt-5 sm:mt-6 space-y-2.5" aria-label="{question.number}번 문항 보기">
 		<legend class="sr-only">{question.number}번 문항 보기 선택</legend>
 		{#each question.choices as choice, choiceIdx}
 			{@const isSelected = selectedIndex === choiceIdx}
@@ -97,7 +97,7 @@
 				role="radio"
 				aria-checked={isSelected}
 				onclick={() => onSelectChoice(choiceIdx)}
-				class="group flex w-full items-start gap-3.5 rounded-xl border px-4 py-3.5 text-left transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 cursor-pointer
+				class="group flex min-h-[48px] w-full items-start gap-3 sm:gap-3.5 rounded-xl border px-3.5 py-3 sm:px-4 sm:py-3.5 text-left transition-all duration-150 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 cursor-pointer
 					{isSelected
 					? 'border-slate-900 bg-slate-900/[0.03] shadow-2xs'
 					: 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'}"

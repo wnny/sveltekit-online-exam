@@ -284,14 +284,14 @@
 			</div>
 		{:else}
 			<div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
-				<p class="text-xs text-slate-500">
+				<p class="hidden sm:block text-xs text-slate-500">
 					단축키: <kbd class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px]">1~4</kbd> 답 선택 ·
 					<kbd class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px]">Enter</kbd> 다음 문항
 				</p>
 				<button
 					type="button"
 					onclick={startSession}
-					class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 cursor-pointer"
+					class="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-3 sm:py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 active:scale-[0.99] cursor-pointer"
 				>
 					챌린지 시작하기
 					<span aria-hidden="true">→</span>
@@ -402,7 +402,7 @@
 		</div>
 
 		<!-- Question Card -->
-		<article class="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+		<article class="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-6 shadow-xs">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<span class="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
 					{currentQuestion.category}
@@ -410,7 +410,7 @@
 				<span class="text-xs text-slate-400">{currentQuestion.examTitle}</span>
 			</div>
 
-			<h3 class="mt-4 text-base font-bold leading-relaxed text-slate-900 sm:text-lg">
+			<h3 class="mt-4 text-[15px] sm:text-lg font-bold leading-relaxed text-slate-900">
 				{currentQuestion.question}
 			</h3>
 
@@ -422,7 +422,7 @@
 						type="button"
 						disabled={isAnswered}
 						onclick={() => selectOption(idx)}
-						class="flex w-full items-start gap-3 rounded-xl border px-4 py-3.5 text-left text-sm transition-all cursor-pointer disabled:cursor-default
+						class="flex min-h-[48px] w-full items-start gap-3 rounded-xl border px-3.5 py-3 sm:px-4 sm:py-3.5 text-left text-sm transition-all active:scale-[0.99] cursor-pointer disabled:cursor-default
 							{!isAnswered
 							? 'border-slate-200 bg-white text-slate-800 hover:border-slate-900 hover:bg-slate-50'
 							: isCorrectChoice
@@ -456,7 +456,7 @@
 						? 'border-emerald-200 bg-emerald-50/70'
 						: 'border-rose-200 bg-rose-50/70'}"
 				>
-					<div class="flex items-center justify-between gap-2">
+					<div class="flex flex-wrap items-center justify-between gap-2">
 						<span
 							class="text-sm font-bold {gotRight ? 'text-emerald-800' : 'text-rose-800'}"
 						>
@@ -478,7 +478,7 @@
 						<button
 							type="button"
 							onclick={nextQuestion}
-							class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 cursor-pointer"
+							class="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 sm:py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 active:scale-[0.99] cursor-pointer"
 						>
 							{currentIndex + 1 >= deck.length || (gameMode === 'survival' && hearts <= 0)
 								? '결과 보기'
