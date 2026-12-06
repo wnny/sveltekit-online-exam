@@ -49,6 +49,24 @@
 	});
 
 	let masteredSet = $derived(new Set(progress.masteredCardIds));
+	let shuffledOrder = $state<string[] | null>(null);
+
+	function shuffleDeck() {
+		const ids = flashcards.map((c) => c.id);
+		for (let i = ids.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1));
+			[ids[i], ids[j]] = [ids[j], ids[i]];
+		}
+		shuffledOrder = ids;
+		currentIndex = 0;
+		isFlipped = false;
+	}
+
+	function resetDeckOrder() {
+		shuffledOrder = null;
+		currentIndex = 0;
+		isFlipped = false;
+	}
 
 	let filteredCards = $derived.by(() => {
 		const matched = flashcards.filter((card) => {
@@ -57,7 +75,14 @@
 			if (unmasteredOnly && masteredSet.has(card.id)) return false;
 			return true;
 		});
-		return quickLimit ? matched.slice(0, quickLimit) : matched;
+
+		const ordered = shuffledOrder
+			? [...matched].sort(
+					(a, b) => shuffledOrder!.indexOf(a.id) - shuffledOrder!.indexOf(b.id)
+				)
+			: matched;
+
+		return quickLimit ? ordered.slice(0, quickLimit) : ordered;
 	});
 
 	let safeIndex = $derived(
@@ -219,6 +244,26 @@
 					/>
 					미암기만 보기
 				</label>
+
+				<button
+					type="button"
+					onclick={shuffleDeck}
+					class="inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors active:scale-95 cursor-pointer {shuffledOrder
+						? 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800'
+						: 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}"
+				>
+					🔀 {shuffledOrder ? '다시 섞기' : '순서 섞기'}
+				</button>
+
+				{#if shuffledOrder}
+					<button
+						type="button"
+						onclick={resetDeckOrder}
+						class="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+					>
+						단원순
+					</button>
+				{/if}
 			</div>
 		</div>
 
