@@ -208,11 +208,11 @@
 	<header class="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur-xs">
 		<div class="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5 sm:px-6">
 			<a href="/" class="flex items-center gap-2.5">
-				<span
-					class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 font-mono text-xs font-bold tracking-tight text-white"
-				>
-					EX
-				</span>
+				<img
+					src="/icon-192.png"
+					alt="EXAMSHEET 아이콘"
+					class="h-8 w-8 rounded-lg border border-slate-200/80 bg-white object-contain p-0.5 shadow-2xs"
+				/>
 				<div>
 					<span class="block text-sm font-bold tracking-tight text-slate-900">EXAMSHEET</span>
 					<span class="hidden sm:block text-[11px] text-slate-500">디지털영상편집 학습 플랫폼</span>
